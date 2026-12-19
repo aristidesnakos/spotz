@@ -76,16 +76,9 @@ struct LiveBackend: SpotzBackend {
     }
 
     private func decode<T: Decodable>(_ type: T.Type, key: String, from data: Data) throws -> T {
-        struct Box: Decodable {
-            let value: T
-            init(from decoder: Decoder) throws {
-                let c = try decoder.container(keyedBy: AnyKey.self)
-                value = try c.decode(T.self, forKey: AnyKey(decoder.userInfo[.boxKey] as! String))
-            }
-        }
         let d = JSONDecoder.spotz
         d.userInfo[.boxKey] = key
-        return try d.decode(Box.self, from: data).value
+        return try d.decode(Box<T>.self, from: data).value
     }
 
     func health() async throws -> Bool {
@@ -156,6 +149,15 @@ struct LiveBackend: SpotzBackend {
     /// `path` is what the API returns, e.g. "/screenshots/screenshots/<id>.jpg".
     func screenshot(path: String) async throws -> Data {
         try await send(request(path))
+    }
+}
+
+/// Decodes `{ "<key>": T }`, the key coming from `decoder.userInfo[.boxKey]`.
+private struct Box<T: Decodable>: Decodable {
+    let value: T
+    init(from decoder: Decoder) throws {
+        let c = try decoder.container(keyedBy: AnyKey.self)
+        value = try c.decode(T.self, forKey: AnyKey(decoder.userInfo[.boxKey] as! String))
     }
 }
 

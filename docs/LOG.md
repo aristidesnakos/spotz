@@ -209,6 +209,39 @@ a "Shared links" list with a Turn off button for each.
 
 ---
 
+## M3 + M4 — App and TestFlight pipeline (2026-12-19)
+
+**Ari's decision.** "Go ahead and make a version on TestFlight that I can use,"
+plus icons and App Store–ready assets. This overrides waiting for the M0/M1
+gates. The gates still apply to judging the app's accuracy; they no longer
+block building it.
+
+**Prediction.**
+- The app written without a compiler will **not** build cleanly on the first CI run. I expect 3–10 type errors, mostly SwiftUI signatures and initializer labels.
+- Each round of fixes costs one CI run, about 10 Mac minutes, which is 100 minutes against the free tier.
+- The TestFlight upload will need at least one retry for signing, because of the App Group on the extension.
+
+**What was built.**
+- **App screens:** Inbox (screenshot tray, limited/denied photo access), review card with Undo and up to 3 candidates, Places list (city → neighborhood, filters, search, swipe actions, share sheet), Map (pin shape shows status), Place detail, Settings (server, Keychain token, shared links).
+- **Share extension** uploads straight to the backend.
+- **Demo mode** (`-SpotzDemo YES`) for screenshots.
+- **Icons** (light, dark, tinted), accent and launch colors, privacy manifests.
+- **Workflows:** `ios.yml` (simulator build + 8 screenshots) and `testflight.yml` (archive + upload with an App Store Connect API key).
+- **Backend:** `/privacy` and `/support` pages.
+- **Docs:** `docs/TESTFLIGHT.md` and `docs/APPSTORE.md`.
+
+**Result so far.**
+- The first CI run **did not start**. GitHub said: "recent account payments have failed or your spending limit needs to be increased." That's a billing setting only Ari can change.
+- Instead:
+  - All 19 Swift files pass a tree-sitter syntax parse. The checker does flag a deliberately broken file.
+  - A separate reviewer read every file against its call sites for type errors. It found **one certain compile error**: a `Box` type nested inside a generic function, which Swift rejects. It also found a missing `import PhotosUI`. Both are fixed.
+- Backend: 52/52 tests pass. `next build` lists `/privacy` and `/support`, and both return 200.
+
+**Compared with the prediction.** Can't compare yet: no compile has happened.
+The review found fewer problems than I predicted (1 vs 3–10). A careful read still misses things a compiler would catch, so I'm keeping the 3–10 prediction until the first real build.
+
+---
+
 ## Where things stand (end of session 1)
 
 | Milestone | State | Waiting on |
@@ -216,5 +249,5 @@ a "Shared links" list with a Turn off button for each.
 | M0 date check | code written, not run | Ari: run on iPhone (`ios/README.md`) |
 | M1 pipeline + eval | built, 21 offline tests pass | Ari: 40 labelled screenshots + both API keys |
 | M2 backend + share links | built, 52 tests pass, builds | Ari: Vercel project, Neon, Blob, keys (`docs/SETUP.md`) |
-| M3 app | **not started, on purpose** | M0 and M1 gates |
-| M4 TestFlight | not started | M3, Apple Developer team ID, App Store Connect record |
+| M3 app | written, syntax-checked, **not compiled** | GitHub billing (Mac runner), then CI fixes |
+| M4 TestFlight | workflow + docs ready | Ari: steps in `docs/TESTFLIGHT.md` (Apple team, app record, API key, 4 secrets) |

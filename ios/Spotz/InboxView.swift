@@ -1,4 +1,5 @@
 import Photos
+import PhotosUI
 import SwiftUI
 
 /// Main path: recent screenshots from Photos (reliable dates) → import → review cards.
