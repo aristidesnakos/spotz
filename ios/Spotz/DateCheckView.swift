@@ -8,8 +8,7 @@ struct DateCheckView: View {
     @StateObject private var model = DateCheckModel()
 
     var body: some View {
-        NavigationStack {
-            List {
+        List {
                 Section {
                     accessRow
                 } header: { Text("Photos access") }
@@ -43,10 +42,9 @@ struct DateCheckView: View {
                         .textSelection(.enabled)
                 } header: { Text("Summary for docs/LOG.md") }
             }
-            .navigationTitle("M0 date check")
-            .refreshable { model.reload() }
-            .task { await model.start() }
-        }
+        .navigationTitle("Screenshot date check")
+        .refreshable { model.reload() }
+        .task { await model.start() }
     }
 
     @ViewBuilder private var accessRow: some View {

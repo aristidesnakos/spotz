@@ -11,7 +11,7 @@ settings:
     # Ari: put your Apple Developer team ID here (or pass DEVELOPMENT_TEAM=... to xcodebuild)
     DEVELOPMENT_TEAM: ""
     CODE_SIGN_STYLE: Automatic
-    SWIFT_VERSION: "5.10"
+    SWIFT_VERSION: "5.0"
     MARKETING_VERSION: "0.1.0"
     CURRENT_PROJECT_VERSION: "1"
     TARGETED_DEVICE_FAMILY: "1"
@@ -32,16 +32,21 @@ targets:
       path: Spotz/Info.plist
       properties:
         CFBundleDisplayName: Spotz
-        UILaunchScreen: {}
+        LSApplicationCategoryType: public.app-category.food-and-drink
+        UILaunchScreen:
+          UIColorName: LaunchBackground
+        UIApplicationSupportsIndirectInputEvents: true
         UISupportedInterfaceOrientations: [UIInterfaceOrientationPortrait]
         NSPhotoLibraryUsageDescription: "Spotz reads your recent screenshots so it can turn food places into listings dated when you took the screenshot."
         ITSAppUsesNonExemptEncryption: false
         SpotzAPIBaseURL: "$(SPOTZ_API_BASE_URL)"
+        AppIdentifierPrefix: "$(AppIdentifierPrefix)"
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: com.auspicious.spotz
         SPOTZ_API_BASE_URL: "https://spotz.vercel.app"
         ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME: AccentColor
     dependencies:
       - target: SpotzShare
   SpotzShare:
@@ -60,6 +65,7 @@ targets:
       properties:
         CFBundleDisplayName: Spotz
         SpotzAPIBaseURL: "$(SPOTZ_API_BASE_URL)"
+        AppIdentifierPrefix: "$(AppIdentifierPrefix)"
         NSExtension:
           NSExtensionPointIdentifier: com.apple.share-services
           NSExtensionPrincipalClass: "$(PRODUCT_MODULE_NAME).ShareViewController"

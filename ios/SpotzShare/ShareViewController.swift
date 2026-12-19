@@ -2,8 +2,8 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-/// Share extension entry point. M0: read each shared image's date and record
-/// where it came from. Upload to the backend is added in M3.
+/// Share extension: takes images from any app's share sheet, reads each one's
+/// date from its metadata (else marks it `upload`), and sends it to Spotz.
 final class ShareViewController: UIViewController {
     private let model = ShareModel()
 
@@ -23,35 +23,71 @@ final class ShareViewController: UIViewController {
     }
 }
 
+struct ShareLine: Identifiable {
+    let id = UUID()
+    let title: String
+    let detail: String
+    let symbol: String
+}
+
 @MainActor
 final class ShareModel: ObservableObject {
-    @Published var readings: [AppGroup.ShareDateReading] = []
+    @Published var lines: [ShareLine] = []
     @Published var done = false
+    private let backend = LiveBackend()
 
     func process(_ items: [NSExtensionItem]) async {
+        guard ServerSettings.isConfigured else {
+            lines = [ShareLine(title: "Spotz isn't set up yet",
+                               detail: "Open Spotz → Settings and add the server address and token.",
+                               symbol: "exclamationmark.triangle")]
+            done = true
+            return
+        }
         let providers = items.flatMap { $0.attachments ?? [] }
-        for p in providers where p.hasItemConformingToTypeIdentifier(UTType.image.identifier) {
-            let reading = await Self.read(p)
-            AppGroup.appendShareReading(reading)
-            readings.append(reading)
+            .filter { $0.hasItemConformingToTypeIdentifier(UTType.image.identifier) }
+        for p in providers {
+            lines.append(await handle(p))
         }
         done = true
     }
 
-    /// Prefer the file representation: it keeps the original bytes and metadata.
-    /// A provider that only offers a UIImage has no metadata, so it falls to `upload`.
-    static func read(_ p: NSItemProvider) async -> AppGroup.ShareDateReading {
+    private func handle(_ p: NSItemProvider) async -> ShareLine {
         let now = Date()
-        let type = p.registeredTypeIdentifiers.first(where: {
-            UTType($0)?.conforms(to: .image) == true
-        }) ?? UTType.image.identifier
-
-        if let data = await loadData(p, type: type) {
-            let d = DateReader.date(forImageData: data, now: now)
-            return .init(receivedAt: now, date: d.date, source: d.source, detail: d.detail, typeIdentifier: type)
+        let type = p.registeredTypeIdentifiers.first { UTType($0)?.conforms(to: .image) == true } ?? UTType.image.identifier
+        guard let data = await Self.loadData(p, type: type) else {
+            return ShareLine(title: "Couldn't read this image", detail: "Try saving it to Photos and importing from the Inbox.", symbol: "photo")
         }
-        return .init(receivedAt: now, date: now, source: .upload,
-                     detail: "provider gave no file data", typeIdentifier: type)
+        let dated = DateReader.date(forImageData: data, now: now)
+        AppGroup.appendShareReading(.init(receivedAt: now, date: dated.date, source: dated.source,
+                                          detail: dated.detail, typeIdentifier: type))
+        guard let jpeg = ImagePrep.uploadJPEG(from: data) else {
+            return ShareLine(title: "Couldn't read this image", detail: "", symbol: "photo")
+        }
+        do {
+            let caps = try await backend.upload(image: jpeg, mimeType: "image/jpeg",
+                                                takenAt: dated.source == .upload ? nil : dated.date, source: dated.source)
+            return summary(caps, dated: dated)
+        } catch {
+            return ShareLine(title: "Upload failed", detail: error.localizedDescription, symbol: "exclamationmark.triangle")
+        }
+    }
+
+    private func summary(_ caps: [Capture], dated: DatedImage) -> ShareLine {
+        let saved = caps.filter { $0.state == .saved }.compactMap { $0.place?.name }
+        let unsure = caps.filter { $0.state == .pending }.count
+        let dateText = dated.source == .upload ? "No screenshot date found; dated today." : "Dated \(dated.date.formatted(date: .abbreviated, time: .omitted))."
+        if !saved.isEmpty {
+            let extra = unsure > 0 ? " \(unsure) more need your pick in Spotz." : ""
+            return ShareLine(title: "Saved \(saved.joined(separator: ", "))", detail: dateText + extra, symbol: "checkmark.seal.fill")
+        }
+        if unsure > 0 {
+            return ShareLine(title: "Pick the right place in Spotz", detail: "\(unsure) place\(unsure == 1 ? "" : "s") waiting in the Inbox. " + dateText, symbol: "questionmark.circle")
+        }
+        if caps.contains(where: { $0.isNotFood }) {
+            return ShareLine(title: "Not a food place", detail: "Nothing was saved.", symbol: "fork.knife.circle")
+        }
+        return ShareLine(title: "No place found", detail: "Spotz couldn't find a place in this image.", symbol: "magnifyingglass")
     }
 
     static func loadData(_ p: NSItemProvider, type: String) async -> Data? {
@@ -70,20 +106,22 @@ struct ShareView: View {
 
     var body: some View {
         NavigationStack {
-            List(model.readings) { r in
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(r.date.formatted(date: .abbreviated, time: .standard))
-                        .font(.body)
-                    Text("Source: \(r.source.rawValue) — \(r.detail)")
-                        .font(.footnote)
-                        .foregroundStyle(.primary)
+            List(model.lines) { line in
+                Label {
+                    VStack(alignment: .leading, spacing: 4) {
+                        Text(line.title).font(.headline)
+                        if !line.detail.isEmpty { Text(line.detail).font(.subheadline) }
+                    }
+                } icon: {
+                    Image(systemName: line.symbol)
                 }
                 .accessibilityElement(children: .combine)
             }
             .overlay {
-                if !model.done { ProgressView("Reading dates…") }
+                if !model.done { ProgressView("Reading screenshot…") }
             }
-            .navigationTitle("Spotz date check")
+            .navigationTitle("Spotz")
+            .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {
                     Button("Done", action: close)
