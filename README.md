@@ -14,6 +14,7 @@ Screenshot of a food place (Google Maps, TikTok) in, dated listing with cuisine,
 | `docs/LOG.md` | predictions and results per milestone |
 | `docs/SETUP.md` | Vercel, Neon, Blob, keys |
 | `docs/TESTFLIGHT.md` | getting the app onto your iPhone |
+| `docs/LOCAL-SETUP-PROMPT.md` | one-time Mac setup, as a prompt for local Claude Code |
 | `docs/APPSTORE.md` | store listing, privacy answers, screenshots |
 | `.github/workflows/` | iOS simulator build + screenshots; TestFlight upload |
 
