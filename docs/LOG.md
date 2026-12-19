@@ -69,3 +69,33 @@ own reading into the App Group so the app can show both side by side.
   0.15·gap to the runner-up. Name similarity transliterates Greek to Latin first.
 - Images are resized to ≤1568 px on the long edge before the vision call
   (the model downsamples to that anyway; this keeps uploads small).
+
+**Built.** `src/lib/pipeline/` (extract, places, label, score, pipeline),
+`src/lib/eval/`, `scripts/eval.ts`, `eval/labels.csv` (header + format notes).
+21 offline tests with a fake model and fake Places pass (`npm test`).
+
+**What the offline tests already showed.**
+- The first confidence formula would have **auto-saved an exact name in the
+  wrong city** (0.5 name + 0 city + 0.15 food + 0.15 gap = 0.80, right on the
+  threshold). Fixed with `cityMismatchCap: 0.6`: when the screenshot names a
+  city and the place is elsewhere, it always goes to review.
+- Two branches of a chain with the same name score ~0.72, so they go to
+  review with both offered. That's the behaviour the chain rule wants.
+- "wine bar" first matched Bar/Cocktails; the cuisine matcher now prefers the
+  longest matching term.
+
+**Result.** BLOCKED (needs Ari): the gate needs the 40 labelled screenshots
+and both API keys. To run it:
+
+```sh
+cp .env.example .env.local   # fill ANTHROPIC_API_KEY and GOOGLE_PLACES_API_KEY
+# put the screenshots in eval/screenshots/, one row per place in eval/labels.csv
+npm install && npm run eval
+```
+
+The run costs roughly 40 × $0.008 ≈ $0.35 in model calls; the ~45 Places
+calls are inside the free 5,000/month.
+
+**Next time.** _(fill in after the first real run: which failure reason
+dominates, the Athens neighborhood rate, and whether 0.8 is the right
+threshold given the "auto-saved and correct" precision row.)_
