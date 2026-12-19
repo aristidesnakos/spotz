@@ -160,3 +160,15 @@ Merge, chain, threshold and undo tests run real SQL on PGlite.
 name other city, chain) as tests *before* choosing weights, not after.
 Not yet done: deploying. It needs a Vercel project with Neon and Blob
 attached and Ari's keys; steps in `docs/SETUP.md`.
+
+---
+
+## Where things stand (end of session 1)
+
+| Milestone | State | Waiting on |
+|---|---|---|
+| M0 date check | code written, not run | Ari: run on iPhone (`ios/README.md`) |
+| M1 pipeline + eval | built, 21 offline tests pass | Ari: 40 labelled screenshots + both API keys |
+| M2 backend | built, 45 tests pass, builds | Ari: Vercel project, Neon, Blob, keys (`docs/SETUP.md`) |
+| M3 app | **not started, on purpose** | M0 and M1 gates |
+| M4 TestFlight | not started | M3, Apple Developer team ID, App Store Connect record |
