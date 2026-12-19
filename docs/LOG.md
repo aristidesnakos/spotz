@@ -126,3 +126,37 @@ needs five candidate lists, five confidences and five confirm/reject buttons.
 Rows from the same screenshot share `upload_id` and `screenshot_url`, so
 "every screenshot of a place" and "every place in a screenshot" are both one
 query.
+
+**Built.** Route handlers in `app/` (Next.js 16), repo in `src/lib/db/`,
+schema in `migrations/001_init.sql`, `npm run migrate`.
+
+| Endpoint | Does |
+|---|---|
+| `POST /captures` | multipart `image`, `screenshot_taken_at`, `date_source`; stores a private Blob, runs the pipeline, auto-saves ≥ threshold |
+| `GET /captures?state=pending` | review queue |
+| `POST /captures/:id/confirm` | `{google_place_id}`, must be one of the capture's candidates |
+| `POST /captures/:id/reject` | "Not a place" on pending; **Undo** on saved |
+| `GET /places` | filters `status, cuisine (incl. 2nd tag), kind, city, neighborhood, chain, q` |
+| `GET /places/:id` | detail with screenshots, dates and other branches |
+| `PATCH /places/:id` | status (sets/clears `visited_at`), notes, labels; unknown fields → 400 |
+| `GET /screenshots/…` | private Blob behind the bearer token |
+| `GET /health` | no auth; which env vars are set (never their values) |
+
+**Result.** PASS (offline): `npm test` → 45 of 45, `next build` succeeds.
+Merge, chain, threshold and undo tests run real SQL on PGlite.
+
+**Compared with the prediction.**
+- Merge rule in one `INSERT … ON CONFLICT` with `LEAST(first_seen_at)`: as
+  predicted. PGlite needed no workarounds at all (better than predicted).
+- Undo was the fiddly part, as predicted; three tests cover create→undo,
+  merge→undo, and undo of the *first* of two screenshots.
+- **Not predicted:** the API test with two identical "Taverna Nikos" in
+  Athens auto-saved the first one at 0.85. The gap term (weight 0.15) can't
+  stop a perfect name + city + food match on its own. Fixed with an explicit
+  ambiguity cap (`ambiguousGap 0.05 → cap 0.7`). This is the second scoring
+  bug that a test found before any real screenshot did.
+
+**Next time.** Write the adversarial scoring cases (same name same city, same
+name other city, chain) as tests *before* choosing weights, not after.
+Not yet done: deploying. It needs a Vercel project with Neon and Blob
+attached and Ari's keys; steps in `docs/SETUP.md`.
