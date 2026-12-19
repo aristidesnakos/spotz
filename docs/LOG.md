@@ -163,12 +163,58 @@ attached and Ari's keys; steps in `docs/SETUP.md`.
 
 ---
 
+## Change request — share lists with other people (2026-12-19)
+
+**Decision (Ari).** Read-only **share links**. Screenshots are never shared.
+Notes and status are shown by default, and each link can hide them.
+This narrows the earlier "no public web app" decision: only `/s/<token>`
+pages are public, and only while their link is on.
+
+**Prediction (written before building).**
+- A share should store a *filter*, not a copy, so the friend always sees the
+  current list. Cost: one more table and one public page, with no change to
+  places or captures.
+- Main risk is leaking something private. The defence is building the shared
+  rows field by field (allow-list) rather than stripping fields from a place.
+- Second risk: the token leaking through the `Referer` header when a friend
+  taps "Open in Google Maps".
+
+**Built.**
+- `migrations/002_shares.sql`, `src/lib/db/shares.ts`.
+- `POST /shares` `{title?, filters, include_notes?, include_status?}` → link,
+  `GET /shares`, `DELETE /shares/:id` (turns the link off). All need the bearer token.
+- `GET /s/<token>`: public read-only page grouped by city → neighborhood,
+  "Open in Google Maps" per place. `noindex, nofollow`, `referrer: no-referrer`,
+  128-bit random token, 404 once revoked. Text in `rem`, so it follows the
+  phone's text size. Status is a symbol plus words, never color alone.
+
+**Result.** PASS. `npm test` → 52 of 52. An end-to-end run of the production
+build (`next start` on PGlite over a Postgres socket) returned 200 for a live
+link and 404 for revoked or unknown tokens. Chromium on an emulated iPhone
+shows no `<img>` on the page, and the hidden-notes link shows neither notes
+nor status. Screenshots: `docs/img/share-list.png`,
+`docs/img/share-list-no-notes.png`, `docs/img/share-list-large-text.png` (200% text).
+
+**Compared with the prediction.** As predicted, except the first screenshot
+showed "Cafe · Cafe" (kind and cuisine repeating). The page now drops a
+cuisine that only repeats the kind.
+
+**Next time.** Kill test servers by PID, not by command name: `next start`
+renames itself `next-server`, so `pkill -f "next start"` left an old server
+answering on the port and the first re-check looked at a stale build.
+
+**For M3.** The List screen gets a **Share** button that shares the current
+filters: `POST /shares`, then the iOS share sheet with the URL. Settings gets
+a "Shared links" list with a Turn off button for each.
+
+---
+
 ## Where things stand (end of session 1)
 
 | Milestone | State | Waiting on |
 |---|---|---|
 | M0 date check | code written, not run | Ari: run on iPhone (`ios/README.md`) |
 | M1 pipeline + eval | built, 21 offline tests pass | Ari: 40 labelled screenshots + both API keys |
-| M2 backend | built, 45 tests pass, builds | Ari: Vercel project, Neon, Blob, keys (`docs/SETUP.md`) |
+| M2 backend + share links | built, 52 tests pass, builds | Ari: Vercel project, Neon, Blob, keys (`docs/SETUP.md`) |
 | M3 app | **not started, on purpose** | M0 and M1 gates |
 | M4 TestFlight | not started | M3, Apple Developer team ID, App Store Connect record |

@@ -23,5 +23,8 @@ they involve accounts, keys or terms of service.
 5. Deploy (push to `main`, or `vercel --prod`). Check
    `https://<project>.vercel.app/health`: every `configured` flag should be true.
 
+Share links use the request's own domain. If you add a custom domain, set
+`SPOTZ_PUBLIC_URL` (e.g. `https://spotz.example.com`) so links use it.
+
 Optional tuning, no code change needed: `SPOTZ_AUTO_SAVE_THRESHOLD`,
 `SPOTZ_VISION_MODEL`, `SPOTZ_VISION_EFFORT`.
