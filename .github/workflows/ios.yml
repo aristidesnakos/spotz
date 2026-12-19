@@ -1,0 +1,89 @@
+name: iOS build
+
+# Compiles the app and share extension for the simulator, then takes
+# App Store-size screenshots in demo mode. No signing, no secrets.
+on:
+  push:
+    paths: ["ios/**", ".github/workflows/ios.yml"]
+  workflow_dispatch:
+
+concurrency:
+  group: ios-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    runs-on: macos-15
+    timeout-minutes: 40
+    defaults:
+      run:
+        working-directory: ios
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Pick newest Xcode
+        run: |
+          X=$(ls -d /Applications/Xcode_*.app | sort -V | tail -1)
+          sudo xcode-select -s "$X"
+          xcodebuild -version
+
+      - name: Generate project
+        run: |
+          brew install xcodegen
+          xcodegen generate
+
+      - name: Build for simulator
+        run: |
+          set -o pipefail
+          xcodebuild -project Spotz.xcodeproj -scheme Spotz \
+            -sdk iphonesimulator -configuration Debug \
+            -destination 'generic/platform=iOS Simulator' \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO \
+            build 2>&1 | tee build.log | grep -E "error:|warning: .*Spotz|BUILD" || true
+          grep -q "BUILD SUCCEEDED" build.log
+
+      - name: Show errors
+        if: failure()
+        run: grep -E "error:" build.log | sort -u | head -80 || true
+
+      - name: Screenshots (6.9-inch, demo data)
+        run: |
+          DEV=$(xcrun simctl list devices available -j | python3 -c '
+          import json,sys
+          d=json.load(sys.stdin)["devices"]
+          c=[(r,x["name"],x["udid"]) for r,l in d.items() if "iOS" in r for x in l if "Pro Max" in x["name"]]
+          c.sort(); print(c[-1][2])')
+          echo "Device $DEV"
+          xcrun simctl boot "$DEV"
+          xcrun simctl bootstatus "$DEV"
+          xcrun simctl status_bar "$DEV" override --time 9:41 --batteryState charged --batteryLevel 100 --cellularBars 4 --wifiBars 3
+          APP=$(ls -d build/Build/Products/Debug-iphonesimulator/Spotz.app)
+          xcrun simctl install "$DEV" "$APP"
+          mkdir -p ../shots
+          shot () {
+            name=$1; shift
+            xcrun simctl terminate "$DEV" com.auspicious.spotz || true
+            xcrun simctl launch "$DEV" com.auspicious.spotz -SpotzDemo YES "$@"
+            sleep 6
+            xcrun simctl io "$DEV" screenshot "../shots/$name.png"
+          }
+          shot 1-places -SpotzTab places
+          shot 2-map -SpotzTab map
+          shot 3-detail -SpotzTab places -SpotzOpenPlace 2
+          shot 4-share -SpotzTab places -SpotzCity Athens -SpotzShowShare YES
+          shot 5-inbox -SpotzTab inbox
+          shot 6-settings -SpotzTab settings
+          xcrun simctl ui "$DEV" appearance dark
+          shot 7-places-dark -SpotzTab places
+          xcrun simctl ui "$DEV" appearance light
+          xcrun simctl spawn "$DEV" defaults write -g UIPreferredContentSizeCategoryName UICTContentSizeCategoryAccessibilityL || true
+          shot 8-places-large-text -SpotzTab places
+
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: screenshots
+          path: |
+            shots/
+            ios/build.log
+          if-no-files-found: ignore
