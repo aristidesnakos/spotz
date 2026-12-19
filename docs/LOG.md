@@ -40,3 +40,32 @@ own reading into the App Group so the app can show both side by side.
 `ios/README.md` → "M0 date check".
 
 **Next time.** _(fill in after Ari's run)_
+
+---
+
+## M1 — Pipeline script
+
+**Prediction (written before building).**
+- Correct place: 95% on Google Maps screenshots, 70% on TikTok/Instagram.
+- Correct neighborhood (given the right place): 90% overall; Athens lower,
+  because Greek addresses often carry only the municipality.
+- Cuisine Ari agrees with: 80%.
+- Cost per screenshot: I expect the **spec's < $0.02 to fail at list price**.
+  Vision on `claude-sonnet-5-5` is ~1.5k image tokens + ~1k prompt + ~300
+  output ≈ $0.008. But the field mask needs `addressComponents`, `location`,
+  `types`, which puts Text Search in the Pro tier: $0.032 per request at list
+  price. Under the 5,000 free Pro calls a month it is $0. The eval prints both
+  numbers so the gate is judged on the right one.
+- Failure modes I expect: TikTok/Instagram screenshots with only a name and no
+  city ("Taverna Nikos"); chains (several branches with the same name, so the
+  gap term keeps confidence under 0.8, which is the intended behaviour);
+  Greek-script names vs Latin display names on Places.
+
+**Design choices made while building (easy to change, all in `src/lib/config.ts`).**
+- City bias: the city hint is added to the Text Search query text. A true
+  `locationBias` circle needs coordinates, which would mean a second paid
+  geocoding call per screenshot; not worth it until the eval shows city misses.
+- Confidence = 0.5·name similarity + 0.2·city match + 0.15·food type +
+  0.15·gap to the runner-up. Name similarity transliterates Greek to Latin first.
+- Images are resized to ≤1568 px on the long edge before the vision call
+  (the model downsamples to that anyway; this keeps uploads small).
