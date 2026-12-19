@@ -99,3 +99,30 @@ calls are inside the free 5,000/month.
 **Next time.** _(fill in after the first real run: which failure reason
 dominates, the Athens neighborhood rate, and whether 0.8 is the right
 threshold given the "auto-saved and correct" precision row.)_
+
+---
+
+## M2 — Backend
+
+**Why build it before the M1 gate passes.** The M1 gate decides whether the
+*matching* is good enough to build the app on. The backend's storage, merge
+rule, chain rule and threshold handling don't depend on that number, and they
+reuse the same pipeline code, so a bad M1 result changes `src/lib/pipeline/`
+and `config.ts`, not the endpoints. The app (M3) waits for both gates.
+
+**Prediction (written before building).**
+- The merge rule fits in one `INSERT … ON CONFLICT (google_place_id)` that
+  keeps `LEAST(first_seen_at)`; no application-side locking needed.
+- The hardest part will be Undo on an auto-saved capture: if that capture
+  created the place, the place must go; if it merged into an existing place,
+  `first_seen_at` must be recomputed from the remaining screenshots.
+- Tests run against PGlite (real Postgres compiled to WASM, in-process), so
+  the SQL tested is the SQL Neon runs. I expect one or two Postgres-vs-PGlite
+  differences at most.
+
+**One deviation from the data model, on purpose.** A capture row is one
+*place found in a screenshot*, not one screenshot: a "top 5 in Koukaki" TikTok
+needs five candidate lists, five confidences and five confirm/reject buttons.
+Rows from the same screenshot share `upload_id` and `screenshot_url`, so
+"every screenshot of a place" and "every place in a screenshot" are both one
+query.

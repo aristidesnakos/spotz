@@ -86,6 +86,22 @@ describe("confidence and the threshold", () => {
     expect(scored[0].confidence).toBeLessThan(config.autoSaveThreshold);
   });
 
+  it("stays below the threshold for two identical names in the same city", () => {
+    const scored = scoreCandidates({ name: "Taverna Nikos", city_hint: "Athens" }, [
+      place({ id: "n1", name: "Taverna Nikos", city: "Athens" }),
+      place({ id: "n2", name: "Taverna Nikos", city: "Athens" }),
+    ]);
+    expect(scored[0].confidence).toBeLessThan(config.autoSaveThreshold);
+  });
+
+  it("still auto-saves when the runner-up is clearly worse", () => {
+    const [top] = scoreCandidates({ name: "Kuro", city_hint: "Athens" }, [
+      place({ id: "k", name: "Kuro", city: "Athens" }),
+      place({ id: "z", name: "Zurbaran", city: "Athens" }),
+    ]);
+    expect(top.confidence).toBeGreaterThanOrEqual(config.autoSaveThreshold);
+  });
+
   it("is low when the city is wrong", () => {
     const [top] = scoreCandidates({ name: "Nikos", city_hint: "Athens" }, [
       place({ id: "n", name: "Nikos", city: "Boston", country: "United States" }),

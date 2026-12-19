@@ -20,6 +20,12 @@ export const config = {
   weights: { name: 0.5, city: 0.2, food: 0.15, gap: 0.15 },
   /** Highest confidence allowed when the city hint contradicts the place's city. */
   cityMismatchCap: 0.6,
+  /**
+   * When the runner-up's score (before the gap term) is within this margin,
+   * the match is ambiguous and confidence is capped at ambiguousCap.
+   */
+  ambiguousGap: 0.05,
+  ambiguousCap: 0.7,
 
   /**
    * Cities a screenshot's city hint also covers, normalized (lowercase, Latin).

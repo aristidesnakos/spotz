@@ -116,6 +116,8 @@ export function scoreCandidates(
     let c = w.name * s.name_similarity + w.city * s.city_match + w.food * s.is_food + w.gap * gapScore;
     // The screenshot names a city and this place is somewhere else: never auto-save.
     if (s.city_match === 0) c = Math.min(c, config.cityMismatchCap);
+    // Runner-up is about as good ("Taverna Nikos" ×2 in one city): Ari must pick.
+    if (other && Math.abs(s.base - other.base) < config.ambiguousGap) c = Math.min(c, config.ambiguousCap);
     s.confidence = round(c);
   }
   return scored;
