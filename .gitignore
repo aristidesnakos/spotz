@@ -1,0 +1,25 @@
+# secrets — never commit
+.env*
+!.env.example
+
+node_modules/
+.next/
+out/
+coverage/
+*.tsbuildinfo
+next-env.d.ts
+.vercel
+
+# eval inputs and outputs are Ari's private screenshots
+eval/screenshots/*
+!eval/screenshots/.gitkeep
+eval/results/
+
+# Xcode
+ios/build/
+ios/*.xcodeproj/
+xcuserdata/
+DerivedData/
+*.xcarchive
+*.ipa
+.DS_Store

@@ -1,0 +1,8 @@
+file,source_app,city,is_food_place,expected_name,expected_google_place_id,expected_neighborhood,expected_cuisine,notes
+# One row per place. A screenshot that names 3 places gets 3 rows with the same file.
+# source_app: google_maps | tiktok | instagram | other.  is_food_place: yes | no.
+# expected_google_place_id is optional; leave blank and the name + city are compared.
+# expected_cuisine: one value from src/lib/cuisines.ts (Greek, Ramen, Cafe, ...).
+# Example (delete these two lines):
+# gm-athens-01.png,google_maps,Athens,yes,Kuzina,,Thiseio,Greek,
+# tt-boston-03.png,tiktok,Boston,yes,Tatte Bakery & Cafe,,Back Bay,Bakery,chain
